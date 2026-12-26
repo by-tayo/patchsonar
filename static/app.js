@@ -1,4 +1,4 @@
-// Steps 6 and 7: send the file, then draw the radar, fix list and risk map.
+// Steps 7 and 8: send the file, then draw the radar, fix list and risk map.
 //
 // Package names and descriptions come from outside this site, so they are
 // always added with textContent, never innerHTML. That way the browser shows
@@ -15,6 +15,9 @@ const notes = document.getElementById("notes");
 const radar = document.getElementById("radar");
 const riskMap = document.getElementById("risk-map");
 const details = document.getElementById("package-details");
+const moreFindings = document.getElementById("more-findings");
+const FINDINGS_AT_ONCE = 20;
+let waitingFindings = []; // the ones that "Show more" adds
 
 // Make an element with optional text and class: make("p", "Hello", "small")
 function make(tag, text = "", className = "") {
@@ -99,6 +102,7 @@ function showResults(result) {
   showNotes(result);
   showFixList(result.fix_first);
   showRiskMap(affected);
+  showFindings(result.findings);
   showClean(clean);
   results.hidden = false;
   document.getElementById("headline").focus();
@@ -209,6 +213,38 @@ function showRiskMap(affected) {
   riskMap.replaceChildren(...tiles);
 }
 
+function showFindings(findings) {
+  document.getElementById("findings-section").hidden = findings.length === 0;
+  document.getElementById("findings-title").textContent =
+    `${findings.length} ${findings.length === 1 ? "vulnerability" : "vulnerabilities"}`;
+  document.getElementById("findings-list").replaceChildren();
+  waitingFindings = findings;
+  addFindings();
+}
+
+function addFindings() {
+  const next = waitingFindings.slice(0, FINDINGS_AT_ONCE);
+  waitingFindings = waitingFindings.slice(FINDINGS_AT_ONCE);
+  document.getElementById("findings-list").append(...next.map(makeFinding));
+  moreFindings.hidden = waitingFindings.length === 0;
+}
+
+moreFindings.addEventListener("click", addFindings);
+
+function makeFinding(finding) {
+  const block = makeVulnerability(finding);
+  if (finding.aliases.length > 0) {
+    block.append(make("p", `Also known as ${finding.aliases.join(", ")}`, "small"));
+  }
+  const places = make("ul", "", "places");
+  for (const item of finding.packages) {
+    const fix = item.fixed_in ? `fixed in ${item.fixed_in}` : "no fix listed yet";
+    places.append(make("li", `${label(item)}: ${fix}`));
+  }
+  block.append(places);
+  return block;
+}
+
 function showClean(clean) {
   const section = document.getElementById("clean-section");
   section.hidden = clean.length === 0;
@@ -225,29 +261,34 @@ function showDetails(item) {
   details.append(make("p", item.fix));
 
   for (const vulnerability of item.vulnerabilities) {
-    const block = make("article", "", `vulnerability ${vulnerability.level}`);
-
-    const heading = make("h3");
-    // Only ever link to OSV, whatever the server sends.
-    const trusted = String(vulnerability.url).startsWith("https://osv.dev/vulnerability/");
-    const link = make(trusted ? "a" : "span", vulnerability.id);
-    if (trusted) {
-      link.href = vulnerability.url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-    }
-    heading.append(link, " ", make("strong", vulnerability.score));
-
+    const block = makeVulnerability(vulnerability);
     const fix = vulnerability.fixed_in ? `Fixed in ${vulnerability.fixed_in}.` : "No fix listed yet.";
-    block.append(
-      heading,
-      make("p", vulnerability.summary),
-      make("p", `${vulnerability.reason}. ${fix}`, "small")
-    );
+    block.append(make("p", fix, "small"));
     details.append(block);
   }
 
   details.hidden = false;
   details.focus();
   details.scrollIntoView({ block: "nearest" });
+}
+
+// The heading, description and reason, which findings and package details share.
+function makeVulnerability(vulnerability) {
+  const block = make("article", "", `vulnerability ${vulnerability.level}`);
+  const heading = make("h3");
+  // Only ever link to OSV, whatever the server sends.
+  const trusted = String(vulnerability.url).startsWith("https://osv.dev/vulnerability/");
+  const link = make(trusted ? "a" : "span", vulnerability.id);
+  if (trusted) {
+    link.href = vulnerability.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+  }
+  heading.append(link, " ", make("strong", vulnerability.score));
+  block.append(
+    heading,
+    make("p", vulnerability.summary),
+    make("p", `${vulnerability.reason}.`, "small")
+  );
+  return block;
 }

@@ -35,21 +35,20 @@ def names_for(record: dict) -> set[str]:
 def merge_duplicates(records: list[dict]) -> list[list[dict]]:
     """Group records that describe the same vulnerability.
 
-    GitHub and the Python community often both report one CVE. Without this,
-    it would be counted twice.
+    GitHub (GHSA) and the Python community (PYSEC) often both report one CVE.
+    Without this, it would be counted twice.
     """
-    groups: list[tuple[set[str], list[dict]]] = []
+    group_with: dict[str, list[dict]] = {}  # each ID points to the group it is in
     for record in records:
-        names, members = names_for(record), [record]
-        separate = []
-        for group_names, group_members in groups:
-            if names & group_names:  # they share at least one ID
-                names = names | group_names
-                members = group_members + members
-            else:
-                separate.append((group_names, group_members))
-        groups = separate + [(names, members)]
-    return [members for _names, members in groups]
+        found = [group_with[name] for name in names_for(record) if name in group_with]
+        # A record can link groups that looked separate until now.
+        members = {member["id"]: member for group in found for member in group}
+        members[record["id"]] = record
+        merged = [members[osv_id] for osv_id in sorted(members)]
+        for member in merged:
+            for name in names_for(member):
+                group_with[name] = merged
+    return list({id(group): group for group in group_with.values()}.values())
 
 
 def cves_in(group: list[dict]) -> list[str]:

@@ -1,4 +1,4 @@
-"""Runs steps 1 to 4 in order.
+"""Runs steps 1 to 5 in order.
 
 Try it in the terminal:  python scanner.py samples/old-requirements.txt
 """
@@ -12,7 +12,8 @@ import httpx
 from enrich import cves_in, load_epss, load_kev, merge_duplicates
 from lookup import LookupFailed, find_vulnerabilities
 from parsers import ParseError, parse_file
-from scoring import level_for, score_vulnerability, summarize_package
+from scoring import level_for, list_findings, summarize_package
+from upgrades import find_later_issues
 
 FIX_LIST_LENGTH = 5
 
@@ -28,20 +29,27 @@ async def scan_text(text: str, client: httpx.AsyncClient) -> dict:
     # 2. Look up
     records, warnings = await find_vulnerabilities(client, parsed.packages)
 
-    # 3. Enrich
-    groups = {package: merge_duplicates(found) for package, found in records.items()}
-    cves = sorted({cve for found in groups.values() for group in found for cve in cves_in(group)})
+    # 3. Enrich. Group across the whole file, so that an issue which affects
+    # several packages, or comes from several sources, is one finding.
+    every_record = {record["id"]: record for found in records.values() for record in found}
+    groups = merge_duplicates([every_record[osv_id] for osv_id in sorted(every_record)])
+    group_of = {record["id"]: n for n, group in enumerate(groups) for record in group}
+    cves = sorted({cve for group in groups for cve in cves_in(group)})
     (kev, kev_warning), (epss, epss_warning) = await asyncio.gather(
         load_kev(client), load_epss(client, cves)
     )
     warnings += [warning for warning in (kev_warning, epss_warning) if warning]
 
-    # 4. Score, worst first
+    # 4 and 5. Score, and check the suggested upgrades. Worst first.
+    groups_by_package = {
+        package: split_by_group(found, group_of) for package, found in records.items()
+    }
+    later, upgrade_warning = await find_later_issues(client, groups_by_package)
+    if upgrade_warning:
+        warnings.append(upgrade_warning)
     packages = [
-        summarize_package(
-            package, [score_vulnerability(package, group, kev, epss) for group in found]
-        )
-        for package, found in groups.items()
+        summarize_package(package, own_groups, kev, epss, later.get(package, ()))
+        for package, own_groups in groups_by_package.items()
     ]
     packages.sort(key=lambda package: (-package["score"], package["name"]))
 
@@ -57,8 +65,17 @@ async def scan_text(text: str, client: httpx.AsyncClient) -> dict:
         "skipped_count": parsed.skipped_count,
         "affected_count": len(affected),
         "fix_first": [package["fix"] for package in affected[:FIX_LIST_LENGTH]],
+        "findings": list_findings(packages, groups),
         "packages": packages,
     }
+
+
+def split_by_group(found: list[dict], group_of: dict[str, int]) -> list[list[dict]]:
+    """Put one package's records into the groups made for the whole file."""
+    own_groups: dict[int, list[dict]] = {}
+    for record in found:
+        own_groups.setdefault(group_of[record["id"]], []).append(record)
+    return list(own_groups.values())
 
 
 async def main(path: str) -> None:
@@ -66,7 +83,8 @@ async def main(path: str) -> None:
         result = await scan_text(Path(path).read_text(encoding="utf-8"), client)
 
     print(f"\nRisk score: {result['score']} of 100")
-    print(f"{result['affected_count']} of {len(result['packages'])} packages affected\n")
+    print(f"{result['affected_count']} of {len(result['packages'])} packages affected")
+    print(f"{len(result['findings'])} known vulnerabilities, each counted once\n")
     for number, fix in enumerate(result["fix_first"], start=1):
         print(f"{number}. {fix}")
     if not result["affected_count"]:

@@ -23,7 +23,7 @@ KEV_DAYS = 7  # CISA adds a few at a time, mostly on weekdays
 LIFETIME = 30 * 60  # seconds to keep a good result
 RETRY_AFTER = 60  # seconds to wait before asking again after a problem
 MAX_SUMMARY = 1000
-FEED_TIMEOUT = 55  # seconds; Fly closes a silent connection after 60
+FEED_TIMEOUT = 55  # seconds
 
 log = logging.getLogger("uvicorn.error")
 

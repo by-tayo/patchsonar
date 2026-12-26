@@ -1,4 +1,4 @@
-"""Step 5: the web server. It serves the page and answers POST /scan and GET /latest.
+"""Step 6: the web server. It serves the page and answers POST /scan and GET /latest.
 
 Run it with:  uvicorn main:app --reload
 """
@@ -6,7 +6,6 @@ Run it with:  uvicorn main:app --reload
 import asyncio
 import ipaddress
 import logging
-import os
 import time
 from collections import deque
 from contextlib import asynccontextmanager
@@ -25,7 +24,7 @@ from scanner import make_client, scan_text
 MAX_BYTES = 2 * 1024 * 1024  # 2 MB
 SCANS_PER_MINUTE = 10
 SCANS_AT_ONCE = 8  # for all visitors together
-SCAN_TIMEOUT = 55  # seconds; Fly closes a silent connection after 60
+SCAN_TIMEOUT = 55  # seconds
 MAX_VISITORS = 10_000  # to remember for the rate limit
 
 log = logging.getLogger("uvicorn.error")
@@ -77,10 +76,8 @@ async def unexpected_error(request: Request, error: Exception) -> JSONResponse:
 
 def visitor_id(request: Request) -> str:
     address = request.client.host if request.client else "unknown"
-    # Fly's proxy sets this header. Anywhere else a visitor could fake it,
-    # so it is trusted only when the app is running on Fly.
-    if os.environ.get("FLY_APP_NAME"):
-        address = request.headers.get("Fly-Client-IP", address)
+    # Headers that claim another address, such as X-Forwarded-For, are not used
+    # here, because a visitor could fake them to get around the limit.
     try:
         ip = ipaddress.ip_address(address)
     except ValueError:

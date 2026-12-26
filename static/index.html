@@ -34,7 +34,7 @@
             <p id="file-help" class="small">requirements.txt, package-lock.json, package.json, or a CycloneDX or SPDX SBOM in JSON. Up to 2 MB.</p>
             <button id="scan-button" type="submit">Scan</button>
             <p id="status" role="status"></p>
-            <p id="privacy" class="small">Your file is sent to this site's server, scanned in memory and not saved. Package names and versions are sent to OSV.dev, so don't upload private package names you can't share. This browser remembers the package names for the Latest page.</p>
+            <p id="privacy" class="small">PatchSonar reads your file in memory and doesn't save it. Package names and versions are sent to OSV.dev, so don't upload private package names you can't share. This browser remembers the package names for the Latest page.</p>
           </form>
         </div>
 
@@ -79,6 +79,13 @@
           </ul>
           <div id="risk-map"></div>
           <div id="package-details" tabindex="-1" hidden></div>
+        </div>
+
+        <div id="findings-section">
+          <h2 id="findings-title"></h2>
+          <p class="small">Each vulnerability is listed once, even if several sources report it or it affects several packages.</p>
+          <div id="findings-list"></div>
+          <button id="more-findings" class="plain" type="button">Show more</button>
         </div>
 
         <details id="clean-section">

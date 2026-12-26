@@ -164,6 +164,10 @@ input[type="file"]::file-selector-button {
 .vulnerability p { margin: 0.25rem 0; }
 .vulnerability strong { color: var(--level); }
 
+#findings-list { margin-bottom: 1rem; }
+.places { margin: 0.25rem 0 0; padding-left: 1.25rem; overflow-wrap: anywhere; }
+.places li::marker { color: var(--green); }
+
 /* ---------- Latest ---------- */
 
 .note { padding: 1rem 1.25rem; border: 1px solid var(--orange); }
