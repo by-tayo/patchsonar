@@ -8,8 +8,7 @@ This is a personal learning project. Don't rely on it as your only security chec
  
 
 
-https://github.com/user-attachments/assets/c3c78f87-a05e-40ed-9ce9-96f336d90b2f
-
+[Watch the demo video](https://youtu.be/riqfuHyzQ-g)
 
 
  
