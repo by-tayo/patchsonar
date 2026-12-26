@@ -53,8 +53,6 @@ GitHub Actions runs these on every pull request, every push to `main` and every 
 | `bandit` | Risky Python code |
 | `trivy` | Leaked secrets and vulnerable packages |
  
-To report a security problem, see [SECURITY.md](SECURITY.md).
- 
 ## Update the libraries
  
 `requirements.txt` lists the libraries this project uses. `requirements.lock` adds the ones they need, with checksums, and is what the automated checks install. After changing the first, rebuild the second with [uv](https://docs.astral.sh/uv/):
