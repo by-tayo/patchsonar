@@ -1,0 +1,6 @@
+# Old versions with known vulnerabilities, for testing PatchSonar.
+# Scan this file. Do not install it.
+jinja2==2.4.1
+langflow==1.2.0
+requests>=2.19.0
+flask

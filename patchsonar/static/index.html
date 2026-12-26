@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>PatchSonar: am I affected?</title>
+  <meta name="description" content="Check your project's packages for known vulnerabilities and see what to fix first.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="history.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="latest.js" defer></script>
+</head>
+<body>
+  <main>
+    <nav aria-label="Pages">
+      <span class="brand">PatchSonar</span>
+      <a href="#scan" id="scan-link">Scan</a>
+      <a href="#latest" id="latest-link">Latest</a>
+    </nav>
+
+    <div id="scan-view">
+      <div class="top">
+        <div>
+          <header>
+            <h1>Am I affected?<span class="cursor" aria-hidden="true"></span></h1>
+            <p>Upload your project's package list to see which known vulnerabilities affect it and what to fix first.</p>
+          </header>
+
+          <form id="scan-form">
+            <label for="file">Choose or drop a file</label>
+            <input id="file" type="file" accept=".txt,.json" required aria-describedby="file-help privacy">
+            <p id="file-help" class="small">requirements.txt, package-lock.json, package.json, or a CycloneDX or SPDX SBOM in JSON. Up to 2 MB.</p>
+            <button id="scan-button" type="submit">Scan</button>
+            <p id="status" role="status"></p>
+            <p id="privacy" class="small">Your file is sent to this site's server, scanned in memory and not saved. Package names and versions are sent to OSV.dev, so don't upload private package names you can't share. This browser remembers the package names for the Latest page.</p>
+          </form>
+        </div>
+
+        <figure id="radar">
+          <div class="screen">
+            <div class="sweep"></div>
+            <svg viewBox="-100 -100 200 200" aria-hidden="true">
+              <g class="grid">
+                <circle r="98"/><circle r="74"/><circle r="50"/><circle r="26"/>
+                <path d="M-98 0H98M0-98V98"/>
+              </g>
+              <g id="blips"></g>
+            </svg>
+          </div>
+          <figcaption id="radar-caption" class="small">Waiting for a file.</figcaption>
+        </figure>
+      </div>
+
+      <section id="results" hidden>
+        <div id="summary">
+          <p id="score-line"><span id="score"></span><span class="small">/100 risk</span></p>
+          <div>
+            <h2 id="headline" tabindex="-1"></h2>
+            <p id="counts"></p>
+          </div>
+        </div>
+
+        <div id="notes" hidden></div>
+
+        <div id="fix-section">
+          <h2>Fix these first</h2>
+          <ol id="fix-list"></ol>
+        </div>
+
+        <div id="map-section">
+          <h2>Risk map</h2>
+          <p class="small">Each tile is an affected package with its worst score. Select one for details.</p>
+          <ul class="legend">
+            <li class="red">70 and up</li>
+            <li class="orange">40 to 69</li>
+            <li class="yellow">1 to 39</li>
+          </ul>
+          <div id="risk-map"></div>
+          <div id="package-details" tabindex="-1" hidden></div>
+        </div>
+
+        <details id="clean-section">
+          <summary id="clean-title"></summary>
+          <ul id="clean-list"></ul>
+        </details>
+      </section>
+    </div>
+
+    <div id="latest-view" hidden>
+      <h1>What's new?</h1>
+      <p>CVEs published in the last 24 hours, and vulnerabilities CISA listed as exploited in the last 7 days. Exploited ones come first, then those most likely to be exploited.</p>
+      <p id="latest-status" role="status"></p>
+
+      <div id="latest-content" hidden>
+        <p id="latest-notes" class="note" hidden></p>
+        <div id="filters" role="group" aria-label="Filter the list">
+          <button type="button" data-filter="all"></button>
+          <button type="button" data-filter="exploited"></button>
+          <button type="button" data-filter="matches"></button>
+        </div>
+        <p id="match-help" class="small"></p>
+        <button id="forget" class="plain" type="button" hidden>Forget my past scans</button>
+        <div id="latest-list"></div>
+        <button id="show-more" class="plain" type="button">Show more</button>
+      </div>
+    </div>
+  </main>
+
+  <footer class="small">
+    Data: <a href="https://osv.dev">OSV.dev</a> (including the GitHub and PyPI advisory databases, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>),
+    <a href="https://nvd.nist.gov">NVD</a>,
+    <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">CISA KEV</a> and
+    <a href="https://www.first.org/epss/">EPSS</a>.
+    <br>This product uses the NVD API but is not endorsed or certified by the NVD.
+    CISA and FIRST don't endorse it either.
+  </footer>
+</body>
+</html>

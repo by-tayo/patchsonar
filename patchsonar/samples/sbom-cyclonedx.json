@@ -1,0 +1,9 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "components": [
+    { "type": "library", "name": "lodash", "version": "4.17.15", "purl": "pkg:npm/lodash@4.17.15" },
+    { "type": "library", "name": "Jinja2", "version": "2.4.1", "purl": "pkg:pypi/Jinja2@2.4.1" },
+    { "type": "library", "name": "zlib1g", "version": "1.2.13", "purl": "pkg:deb/debian/zlib1g@1.2.13" }
+  ]
+}
