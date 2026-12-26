@@ -1,0 +1,45 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 9 * * 1" # every Monday, because new vulnerabilities appear without a code change
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TRIVY_VERSION: "0.77.0"
+      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+    steps:
+      # Actions are pinned to exact commits, so a changed tag can't swap the code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.13"
+      - run: pip install --require-hashes -r requirements.lock
+      - run: pip install -r requirements-dev.txt bandit==1.9.4 pip-audit==2.10.1
+
+      - name: Tests
+        run: pytest -q
+      - name: Known vulnerabilities in the libraries
+        run: |
+          pip-audit -r requirements-dev.txt
+          pip-audit --require-hashes -r requirements.lock
+      - name: Risky Python code
+        run: bandit -q -r . -x ./tests
+      - name: Install Trivy
+        run: |
+          curl -sSfL -o /tmp/trivy.tar.gz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  /tmp/trivy.tar.gz" | sha256sum --check
+          tar -xzf /tmp/trivy.tar.gz -C /tmp trivy
+      - name: Leaked secrets and vulnerable packages
+        run: /tmp/trivy fs --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 .
