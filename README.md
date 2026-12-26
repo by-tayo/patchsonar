@@ -6,7 +6,10 @@ This is a personal learning project. Don't rely on it as your only security chec
  
 ## Demo
  
-<!-- VIDEO GOES HERE: in GitHub's README editor, delete this line and drag your .mp4 file onto this spot. -->
+
+
+https://github.com/user-attachments/assets/bd8ba855-887e-499e-ab61-4b280973c8b7
+
  
 ## How it works
  
