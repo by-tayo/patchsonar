@@ -8,7 +8,9 @@ This is a personal learning project. Don't rely on it as your only security chec
  
 
 
-[Watch the demo video (3 min)](https://github.com/by-tayo/patchsonar/blob/main/patchsonar-demo.mp4)
+https://github.com/user-attachments/assets/c3c78f87-a05e-40ed-9ce9-96f336d90b2f
+
+
 
  
 ## How it works
