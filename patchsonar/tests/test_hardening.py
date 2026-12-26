@@ -17,7 +17,7 @@ import lookup
 import main
 import parsers
 from parsers import Package, ParseError, lowest_npm_version, parse_file
-from scoring import fixed_version, score_vulnerability
+from scoring import minimum_safe_version, score_vulnerability
 from test_app import FILE, RECORD, broken, site  # noqa: F401 (fixtures)
 
 LODASH = Package("lodash", "4.17.15", "npm")
@@ -129,7 +129,7 @@ def test_damaged_fix_details_give_no_fix(junk):
         {"package": package, "ranges": [{"events": [{"fixed": junk}]}]},
         {"package": package, "versions": ["4.17.15"]},  # lists no fix, as the README says
     ):
-        assert fixed_version(LODASH, [{"id": "X", "affected": [affected]}]) is None
+        assert minimum_safe_version(LODASH, [[{"id": "X", "affected": [affected]}]])[0] is None
 
 
 def test_python_names_match_in_any_spelling():
@@ -137,7 +137,7 @@ def test_python_names_match_in_any_spelling():
         "package": {"name": "Flask_Login", "ecosystem": "PyPI"},
         "ranges": [{"type": "ECOSYSTEM", "events": [{"fixed": "1.0"}]}],
     }]}
-    assert fixed_version(Package("flask-login", "0.1", "PyPI"), [record]) == "1.0"
+    assert minimum_safe_version(Package("flask-login", "0.1", "PyPI"), [[record]])[0] == "1.0"
 
 
 # ---------- OSV ----------
@@ -426,7 +426,7 @@ def test_only_the_needed_parts_of_a_record_are_kept():
 def test_impossibly_long_fix_is_ignored():
     fixed = [{"fixed": "5.0.0-" + "a" * 200}, {"fixed": "6.0.0"}]
     record = {**RECORD, "affected": [{**RECORD["affected"][0], "ranges": [{"events": fixed}]}]}
-    assert fixed_version(LODASH, [record]) == "6.0.0"
+    assert minimum_safe_version(LODASH, [[record]])[0] == "6.0.0"
 
 
 def test_old_list_is_kept_when_the_update_crashes(site, monkeypatch):  # noqa: F811
