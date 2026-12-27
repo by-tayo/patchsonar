@@ -40,8 +40,9 @@ uvicorn main:app --reload                          # open http://localhost:8000
  
 Only your computer can open that address. Press Ctrl+C in the terminal to stop it.
  
-The files in `samples` list old, vulnerable versions. Scan them, but don't install them.
- 
+The files in `samples` list old, vulnerable versions, so you can see what a finding looks like. I also tested dependencies from my other projects to check whether PatchSonar flags their vulnerabilities. One of my own lockfiles had a single vulnerable package, `css-what`, and PatchSonar told me which version to upgrade to. A `package.json` with 12 packages came back clean. Scan these files, but don't install them.
+
+
 ## Automated checks
  
 GitHub Actions runs these on every pull request, every push to `main` and every Monday.
