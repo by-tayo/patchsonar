@@ -26,13 +26,13 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install --require-hashes -r requirements.lock
-      - run: pip install -r requirements-dev.txt bandit==1.9.4 pip-audit==2.10.1
+      - run: pip install -r requirements.txt bandit==1.9.4 pip-audit==2.10.1
 
       - name: Tests
         run: pytest -q
       - name: Known vulnerabilities in the libraries
         run: |
-          pip-audit -r requirements-dev.txt
+          pip-audit -r requirements.txt
           pip-audit --require-hashes -r requirements.lock
       - name: Risky Python code
         run: bandit -q -r . -x ./tests
