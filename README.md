@@ -31,7 +31,7 @@ PatchSonar runs on your own computer. It isn't hosted anywhere. You need Python 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements-dev.txt
+pip install -r requirements.txt
  
 pytest                                             # run the tests
 python scanner.py samples/old-requirements.txt     # scan in the terminal
