@@ -6,7 +6,8 @@ import re
 import httpx
 
 from parsers import Package
-from shapes import as_dict, dicts
+from severity import linux_severity
+from shapes import as_dict, dicts, strings
 
 OSV_URL = "https://api.osv.dev/v1"
 BATCH_SIZE = 500
@@ -14,6 +15,7 @@ MAX_PAGES = 5
 # Reaching either limit marks the scan as incomplete and shows a warning.
 MAX_IDS_PER_PACKAGE = 1000  # an old tensorflow has over 700
 MAX_TOTAL_IDS = 5000  # for the whole file, which also limits the size of the answer
+LINUX_IDS = ("DEBIAN-", "UBUNTU-", "DSA-", "DLA-", "USN-")
 SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
 
 
@@ -43,10 +45,22 @@ async def find_vulnerabilities(
     results = {}
     for package, ids in ids_by_package.items():
         # "withdrawn" means the report turned out to be wrong.
-        results[package] = [
-            records[i] for i in sorted(ids) if not records[i].get("withdrawn")
-        ]
+        found = [records[i] for i in sorted(ids) if not records[i].get("withdrawn")]
+        results[package] = remove_covered_advisories(found)
     return results, warnings
+
+
+def remove_covered_advisories(records: list[dict]) -> list[dict]:
+    """Leave out Linux advisories whose CVEs are all listed on their own too.
+
+    One advisory, such as USN-6450-1, can cover many CVEs. Counting it as well would
+    count each of them twice.
+    """
+    known = {name for record in records for name in record.get("aliases") or ()}
+    return [
+        record for record in records
+        if len(record.get("covers") or ()) < 2 or not known.issuperset(record["covers"])
+    ]
 
 
 def is_safe_id(osv_id) -> bool:
@@ -136,6 +150,15 @@ def slim(record: dict) -> dict:
     """
     small = {key: record.get(key) for key in ("id", "aliases", "summary", "withdrawn")}
     severity = as_dict(record.get("database_specific")).get("severity")
+    if record["id"].startswith(LINUX_IDS):
+        # DEBIAN-CVE-2023-5363 is Debian's record of CVE-2023-5363, so they are the
+        # same issue. An advisory can cover several, so those aren't aliases.
+        covers = strings(record.get("upstream"))
+        small["covers"] = covers
+        small["aliases"] = strings(small["aliases"]) + (covers if len(covers) == 1 else [])
+        details = record.get("details")
+        small["summary"] = small["summary"] or (details[:500] if isinstance(details, str) else None)
+        severity = severity or linux_severity(record)
     small["database_specific"] = {"severity": severity}
     small["affected"] = [
         {"package": affected.get("package"), "ranges": affected.get("ranges")}

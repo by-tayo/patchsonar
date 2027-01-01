@@ -71,6 +71,12 @@ input[type="file"]::file-selector-button {
   cursor: pointer;
 }
 
+#linux { margin: 1rem 0 1.5rem; }
+#linux pre { margin: 0 0 0.75rem; padding: 0.75rem 1rem; background: var(--panel); border: 1px solid var(--line); font: inherit; font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+#linux label { margin-top: 1rem; }
+textarea, select { width: 100%; padding: 0.6rem 0.75rem; background: var(--panel); color: var(--text); border: 1px solid var(--line); font: inherit; }
+textarea { resize: vertical; }
+
 #scan-button {
   padding: 0.6rem 2.5rem;
   background: var(--green);
@@ -125,6 +131,18 @@ input[type="file"]::file-selector-button {
 #summary p, #summary h2 { margin: 0; }
 #summary h2 { color: var(--text); outline: none; }
 #score { color: var(--level); font-size: 4rem; font-weight: 700; line-height: 1; text-shadow: 0 0 1.5rem var(--level); }
+
+#before { margin-bottom: 1.5rem; padding: 0.75rem 1rem; border: 1px solid var(--line); }
+#before p { margin: 0 0 0.75rem; }
+#keep p { margin: 0.5rem 0 0; }
+
+#comparison { padding: 1.25rem; background: var(--panel); border: 1px solid var(--line); }
+#comparison p { margin: 0 0 0.75rem; }
+#score-change { font-size: 2.25rem; font-weight: 700; line-height: 1.2; }
+#score-before, #score-after, .changes b { color: var(--level); }
+#compare-lists details { padding: 0.5rem 0; border-top: 1px dashed var(--line); }
+.changes { max-height: 24rem; margin: 0.5rem 0 0; padding-left: 1.25rem; overflow: auto; overflow-wrap: anywhere; }
+.changes li { margin: 0.35rem 0; }
 
 #notes { padding: 1rem 1.25rem; border: 1px solid var(--orange); }
 #notes p { margin: 0; }

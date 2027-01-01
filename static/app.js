@@ -8,6 +8,8 @@ const MAX_BYTES = 2 * 1024 * 1024;
 
 const form = document.getElementById("scan-form");
 const fileInput = document.getElementById("file");
+const pasted = document.getElementById("paste");
+const systemMenu = document.getElementById("system");
 const button = document.getElementById("scan-button");
 const statusLine = document.getElementById("status");
 const results = document.getElementById("results");
@@ -17,6 +19,8 @@ const riskMap = document.getElementById("risk-map");
 const details = document.getElementById("package-details");
 const moreFindings = document.getElementById("more-findings");
 const FINDINGS_AT_ONCE = 20;
+let currentScan = null; // the scan on the page
+let beforeScan = null; // the one to compare with, kept only in memory
 let waitingFindings = []; // the ones that "Show more" adds
 
 // Make an element with optional text and class: make("p", "Hello", "small")
@@ -38,11 +42,19 @@ function makeShape(tag, attributes, className) {
 form.addEventListener("submit", async (event) => {
   event.preventDefault(); // stay on this page instead of reloading it
   const file = fileInput.files[0];
-  if (!file) return;
-
+  const text = pasted.value.trim();
   results.hidden = true;
-  if (file.size > MAX_BYTES) {
-    statusLine.textContent = "This file is over the 2 MB limit.";
+  if (!file && !text) {
+    statusLine.textContent = "Choose a file or paste a package list first.";
+    return;
+  }
+  if (file && text) {
+    statusLine.textContent = "There is a file and a pasted list. Empty the paste box, or reload the page to drop the file.";
+    return;
+  }
+  const source = file ?? new Blob([text]);
+  if (source.size > MAX_BYTES) {
+    statusLine.textContent = "This list is over the 2 MB limit.";
     return;
   }
 
@@ -50,14 +62,19 @@ form.addEventListener("submit", async (event) => {
   radar.classList.add("scanning"); // the CSS makes the sweep turn faster
   drawBlips([]);
   setCaption("Scanning.");
-  statusLine.textContent = "Scanning. Large files can take up to a minute.";
+  statusLine.textContent = "Scanning. Large lists can take a few minutes.";
   try {
-    const result = await scan(await file.text());
+    const result = await scan(await source.text(), systemMenu.value);
     showResults(result);
-    rememberScan(result.packages);
+    // Linux packages have names such as "file" and "bash", which would match
+    // nearly everything on the Latest page.
+    if (!result.system) rememberScan(result.packages);
     statusLine.textContent = "";
   } catch (error) {
-    statusLine.textContent = error.message;
+    // The browser can't read a file that was changed after it was chosen.
+    statusLine.textContent = error.name === "NotReadableError"
+      ? "This file changed after you chose it. Choose it again."
+      : error.message;
     setCaption("Waiting for a file.");
   } finally {
     button.disabled = false;
@@ -65,10 +82,21 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
-async function scan(text) {
+document.getElementById("copy-command").addEventListener("click", async () => {
+  const command = document.getElementById("linux-command");
+  try {
+    await navigator.clipboard.writeText(command.textContent);
+    statusLine.textContent = "Command copied.";
+  } catch {
+    getSelection().selectAllChildren(command); // the browser said no, so select it instead
+    statusLine.textContent = "Press Ctrl+C to copy the selected command.";
+  }
+});
+
+async function scan(text, system) {
   let response;
   try {
-    response = await fetch("/scan", {
+    response = await fetch(`/scan?system=${encodeURIComponent(system)}`, {
       method: "POST",
       headers: { "Content-Type": "text/plain" },
       body: text,
@@ -99,13 +127,78 @@ function showResults(result) {
   const clean = result.packages.filter((item) => item.vulnerabilities.length === 0);
 
   showRadar(result.packages, affected.length);
+  currentScan = result;
+  showComparison();
   showNotes(result);
   showFixList(result.fix_first);
   showRiskMap(affected);
   showFindings(result.findings);
-  showClean(clean);
+  showClean(clean, result.sources_missing);
   results.hidden = false;
   document.getElementById("headline").focus();
+}
+
+// ---------- Before and after ----------
+
+document.getElementById("keep-scan").addEventListener("click", () => {
+  beforeScan = currentScan;
+  showBefore();
+  // Empty these, so the next scan can't use the old list by mistake.
+  fileInput.value = "";
+  pasted.value = "";
+  statusLine.textContent = "Kept. Now choose or paste the newer list and scan it.";
+  document.getElementById("comparison").hidden = true;
+  form.scrollIntoView({ block: "nearest" });
+  fileInput.focus();
+});
+
+document.getElementById("stop-comparing").addEventListener("click", () => {
+  beforeScan = null;
+  showBefore();
+  statusLine.textContent = "";
+  document.getElementById("comparison").hidden = true;
+  fileInput.focus(); // the button that had the focus is gone
+});
+
+function showBefore() {
+  document.getElementById("before").hidden = !beforeScan;
+  if (!beforeScan) return;
+  document.getElementById("before-text").textContent =
+    `Before: ${beforeScan.system || beforeScan.file_type}, risk score ${beforeScan.score}, ` +
+    `${beforeScan.findings.length} ${beforeScan.findings.length === 1 ? "vulnerability" : "vulnerabilities"}. ` +
+    "The next scan is compared with this one.";
+}
+
+function showComparison() {
+  document.getElementById("comparison").hidden = !beforeScan;
+  if (!beforeScan) return;
+  const { fixed, added, open, warnings } = compareScans(beforeScan, currentScan);
+
+  for (const [id, scan] of [["score-before", beforeScan], ["score-after", currentScan]]) {
+    const score = document.getElementById(id);
+    score.textContent = scan.score;
+    score.className = scan.level;
+  }
+  document.getElementById("score-text").textContent = scoreChange(beforeScan, currentScan, fixed.length);
+  document.getElementById("compare-warnings").replaceChildren(...warnings.map((text) => make("p", text, "note")));
+  document.getElementById("compare-lists").replaceChildren(
+    makeChangeList("fixed", fixed),
+    makeChangeList("new", added),
+    makeChangeList("still open", open)
+  );
+}
+
+function makeChangeList(title, entries) {
+  const section = make("details");
+  section.append(make("summary", `${entries.length} ${title}`));
+  const list = make("ul", "", "changes");
+  for (const { finding, changes } of entries) {
+    const row = make("li", "", finding.level);
+    row.append(make("b", finding.id), ` (score ${finding.score}) `, make("span", changes.join("; "), "small"));
+    list.append(row);
+  }
+  section.append(entries.length > 0 ? list : make("p", "None.", "small"));
+  return section;
 }
 
 function setCaption(text) {
@@ -162,6 +255,30 @@ function showNotes(result) {
   if (!result.complete) {
     messages.push(`Scan incomplete. ${result.warnings.join(" ")}`);
   }
+  if (result.sources_missing) {
+    messages.push(
+      "Partial check. Vulnerabilities are filed under source packages, such as openssl for libssl3, " +
+      "and this list doesn't name them. Use the command under the file box for a full check."
+    );
+  }
+  if (result.system === "kali") {
+    messages.push(
+      "The vulnerability database doesn't cover Kali, so this used Debian 14, which Kali is built from. " +
+      "Packages that Kali makes or changes itself can be missed or wrong."
+    );
+  }
+  if (result.kernel_skipped) {
+    messages.push(
+      "The Linux kernel wasn't checked, because it has too many reports for one scan. " +
+      "Keep it updated. On WSL, run wsl --update in Windows."
+    );
+  }
+  if (result.system && result.fix_first.length > 0) {
+    messages.push(
+      "To install the fixes that are available, run: sudo apt update && sudo apt full-upgrade. " +
+      "Then make a new list and scan again. To see what changed, choose “Compare with a later scan” first."
+    );
+  }
   if (result.packages.some((item) => item.estimated)) {
     messages.push(
       "Versions marked “estimated” come from a range, so the lowest allowed version was checked. " +
@@ -173,7 +290,7 @@ function showNotes(result) {
     const others = result.skipped_count - names.length;
     const shown = names.join(", ");
     const more = others > 0 ? ` and ${others} more` : "";
-    messages.push(`Not checked, because they have no usable version or aren't npm or PyPI packages: ${shown}${more}.`);
+    messages.push(`Not checked, because they have no usable version or aren't a kind PatchSonar knows: ${shown}${more}.`);
   }
 
   notes.replaceChildren(...messages.map((message) => make("p", message)));
@@ -245,12 +362,12 @@ function makeFinding(finding) {
   return block;
 }
 
-function showClean(clean) {
+function showClean(clean, partial) {
   const section = document.getElementById("clean-section");
   section.hidden = clean.length === 0;
   section.open = false;
   document.getElementById("clean-title").textContent =
-    `${clean.length} ${clean.length === 1 ? "package" : "packages"} with no known vulnerabilities`;
+    `${clean.length} ${clean.length === 1 ? "package" : "packages"} ${partial ? "with no match by name" : "with no known vulnerabilities"}`;
   document.getElementById("clean-list").replaceChildren(
     ...clean.map((item) => make("li", label(item)))
   );
@@ -258,6 +375,9 @@ function showClean(clean) {
 
 function showDetails(item) {
   details.replaceChildren(make("h2", `${item.name} ${item.version}`));
+  if (item.installed_as.some((name) => name !== item.name)) {
+    details.append(make("p", `Installed as ${item.installed_as.join(", ")}.`, "small"));
+  }
   details.append(make("p", item.fix));
 
   for (const vulnerability of item.vulnerabilities) {

@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from latest import get_latest
+from linux import SYSTEMS
 from lookup import LookupFailed
 from parsers import ParseError
 from scanner import make_client, scan_text
@@ -24,7 +25,7 @@ from scanner import make_client, scan_text
 MAX_BYTES = 2 * 1024 * 1024  # 2 MB
 SCANS_PER_MINUTE = 10
 SCANS_AT_ONCE = 8  # for all visitors together
-SCAN_TIMEOUT = 55  # seconds
+SCAN_TIMEOUT = 180  # seconds, because an outdated Linux system takes a while
 MAX_VISITORS = 10_000  # to remember for the rate limit
 
 log = logging.getLogger("uvicorn.error")
@@ -149,13 +150,15 @@ async def read_text(request: Request) -> str:
 
 
 @app.post("/scan")
-async def scan(request: Request) -> dict:
+async def scan(request: Request, system: str = "") -> dict:
     check_same_site(request)
     check_rate_limit(visitor_id(request))
+    if system and system not in SYSTEMS:
+        raise HTTPException(400, "PatchSonar doesn't know that system.")
     text = await read_text(request)
     try:
         async with asyncio.timeout(SCAN_TIMEOUT), request.app.state.scan_slots:
-            result = await scan_text(text, request.app.state.client)
+            result = await scan_text(text, request.app.state.client, system)
     except ParseError as error:
         raise HTTPException(400, str(error)) from None
     except TimeoutError:

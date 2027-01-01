@@ -11,9 +11,11 @@ from urllib.parse import unquote
 from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
 
+import linux
 from versions import version_key
 
 MAX_PACKAGES = 1000
+MAX_LINUX_PACKAGES = 5000  # a full Kali has around 3000
 MAX_LINE_LENGTH = 2000
 MAX_NAME_LENGTH = 214  # npm's own limit
 MAX_VERSION_LENGTH = 100
@@ -42,8 +44,9 @@ class ParseError(ValueError):
 class Package:
     name: str
     version: str
-    ecosystem: str  # "npm" or "PyPI", spelled the way OSV expects
+    ecosystem: str  # "npm", "PyPI" or such as "Debian:12", spelled the way OSV expects
     estimated: bool = False  # True when we had to guess from a version range
+    installed_as: tuple[str, ...] = ()  # Linux only: ("libssl3", "openssl")
 
 
 @dataclass
@@ -52,10 +55,16 @@ class ParsedFile:
     packages: list[Package]
     skipped: list[str]  # packages we could not check, up to MAX_SKIPPED
     skipped_count: int = 0  # all of them
+    system: str = ""  # Linux only: a key of linux.SYSTEMS
+    sources_missing: bool = False  # Linux only: see parse_linux
+    kernel_skipped: bool = False  # Linux only
 
 
-def parse_file(text: str) -> ParsedFile:
-    """Work out which kind of file this is, then parse it."""
+def parse_file(text: str, system: str = "") -> ParsedFile:
+    """Work out which kind of file this is, then parse it.
+
+    `system` is the Linux system the user picked, or "" to find it in the text.
+    """
     text = text.lstrip("\ufeff")  # some Windows editors add this invisible mark
     if text.lstrip().startswith("{"):
         data = load_json(text)
@@ -65,6 +74,8 @@ def parse_file(text: str) -> ParsedFile:
             parsed = parse_sbom(data)
         else:
             parsed = parse_package_json(data)
+    elif linux.is_package_list(text):
+        parsed = parse_linux(text, system)
     else:
         parsed = parse_requirements(text)
 
@@ -74,12 +85,12 @@ def parse_file(text: str) -> ParsedFile:
     if not parsed.packages:
         raise ParseError(
             "No packages with a version were found. Upload a requirements.txt, "
-            "package-lock.json, package.json or SBOM (CycloneDX or SPDX JSON) file."
+            "package-lock.json, package.json or SBOM (CycloneDX or SPDX JSON) file, "
+            "or a list of installed Linux packages."
         )
-    if len(parsed.packages) > MAX_PACKAGES:
-        raise ParseError(
-            f"This file lists {len(parsed.packages)} packages. The limit is {MAX_PACKAGES}."
-        )
+    limit = MAX_LINUX_PACKAGES if parsed.system else MAX_PACKAGES
+    if len(parsed.packages) > limit:
+        raise ParseError(f"This file lists {len(parsed.packages)} packages. The limit is {limit}.")
     return parsed
 
 
@@ -101,7 +112,7 @@ def remove_bad_names(parsed: ParsedFile) -> None:
         if (
             len(package.name) <= MAX_NAME_LENGTH
             and len(package.version) <= MAX_VERSION_LENGTH
-            and VALID_NAMES[package.ecosystem].match(package.name)
+            and is_valid(package)
         ):
             good.append(package)
         else:
@@ -109,6 +120,15 @@ def remove_bad_names(parsed: ParsedFile) -> None:
     parsed.packages = good
     parsed.skipped_count = len(parsed.skipped)
     parsed.skipped = [name[:80] for name in parsed.skipped[:MAX_SKIPPED]]
+
+
+def is_valid(package: Package) -> bool:
+    if package.ecosystem in VALID_NAMES:
+        return bool(VALID_NAMES[package.ecosystem].match(package.name))
+    names = (package.name, *package.installed_as)
+    return all(len(name) <= MAX_NAME_LENGTH and linux.NAME.match(name) for name in names) and (
+        version_key(package.version, package.ecosystem) is not None
+    )
 
 
 def remove_repeats(packages: list[Package]) -> list[Package]:
@@ -119,6 +139,34 @@ def remove_repeats(packages: list[Package]) -> list[Package]:
         if key not in unique or unique[key].estimated:
             unique[key] = package
     return list(unique.values())
+
+
+# ---------- Linux: installed packages ----------
+
+def parse_linux(text: str, system: str) -> ParsedFile:
+    system = system or linux.find_system(text)
+    if system is None:
+        raise ParseError(
+            "This list is from a system PatchSonar can't check. "
+            "It covers Ubuntu, Debian and Kali versions in the System menu."
+        )
+    if system not in linux.SYSTEMS:
+        raise ParseError(
+            "This list doesn't say which system it is from. Pick it in the System menu, "
+            "then scan again."
+        )
+
+    found, kernel, sources_missing = linux.read_packages(text)
+    if len(found) == 0 and kernel:
+        raise ParseError("This list has only Linux kernel packages, which PatchSonar can't check.")
+    packages = [
+        Package(source, version, linux.SYSTEMS[system], installed_as=tuple(names))
+        for (source, version), names in found.items()
+    ]
+    return ParsedFile(
+        "Linux package list", packages, [], system=system,
+        sources_missing=sources_missing, kernel_skipped=bool(kernel),
+    )
 
 
 # ---------- Python: requirements.txt ----------

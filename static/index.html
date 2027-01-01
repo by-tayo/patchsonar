@@ -9,6 +9,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <script src="history.js" defer></script>
+  <script src="compare.js" defer></script>
   <script src="app.js" defer></script>
   <script src="latest.js" defer></script>
 </head>
@@ -25,16 +26,43 @@
         <div>
           <header>
             <h1>Am I affected?<span class="cursor" aria-hidden="true"></span></h1>
-            <p>Upload your project's package list to see which known vulnerabilities affect it and what to fix first.</p>
+            <p>Upload your project's package list, or your Linux system's, to see which known vulnerabilities affect it and what to fix first.</p>
           </header>
 
           <form id="scan-form">
             <label for="file">Choose or drop a file</label>
-            <input id="file" type="file" accept=".txt,.json" required aria-describedby="file-help privacy">
-            <p id="file-help" class="small">requirements.txt, package-lock.json, package.json, or a CycloneDX or SPDX SBOM in JSON. Up to 2 MB.</p>
+            <input id="file" type="file" accept=".txt,.json" aria-describedby="file-help privacy">
+            <p id="file-help" class="small">requirements.txt, package-lock.json, package.json, or a CycloneDX or SPDX SBOM in JSON. Or a list of installed Linux packages. Up to 2 MB.</p>
+
+            <details id="linux">
+              <summary>Check Ubuntu, Debian, Kali or WSL</summary>
+              <p class="small">Run this in the Linux terminal. It only reads the package list and changes nothing.</p>
+              <pre id="linux-command" tabindex="0">(cat /etc/os-release; dpkg-query -W -f='${db:Status-Status}|${Package}|${Version}|${source:Package}|${source:Version}\n') &gt; packages.txt</pre>
+              <button id="copy-command" class="plain" type="button">Copy command</button>
+              <p class="small">Then choose packages.txt above, or paste what is in it here. Lists from <code>dpkg -l</code> and <code>apt list --installed</code> work too, but they match fewer packages.</p>
+              <label for="paste">Paste a package list</label>
+              <textarea id="paste" rows="6" spellcheck="false" autocomplete="off"></textarea>
+              <label for="system">System</label>
+              <select id="system">
+                <option value="">Find it in the list</option>
+                <option value="ubuntu-26.10">Ubuntu 26.10</option>
+                <option value="ubuntu-26.04">Ubuntu 26.04</option>
+                <option value="ubuntu-24.04">Ubuntu 24.04</option>
+                <option value="ubuntu-22.04">Ubuntu 22.04</option>
+                <option value="ubuntu-20.04">Ubuntu 20.04</option>
+                <option value="debian-13">Debian 13</option>
+                <option value="debian-12">Debian 12</option>
+                <option value="debian-11">Debian 11</option>
+                <option value="kali">Kali</option>
+              </select>
+            </details>
+            <div id="before" hidden>
+              <p id="before-text"></p>
+              <button id="stop-comparing" class="plain" type="button">Stop comparing</button>
+            </div>
             <button id="scan-button" type="submit">Scan</button>
             <p id="status" role="status"></p>
-            <p id="privacy" class="small">PatchSonar reads your file in memory and doesn't save it. Package names and versions are sent to OSV.dev, so don't upload private package names you can't share. This browser remembers the package names for the Latest page.</p>
+            <p id="privacy" class="small">PatchSonar reads your file in memory and doesn't save it. Package names and versions are sent to OSV.dev, so don't upload private package names you can't share. This browser remembers a project's package names for the Latest page, but not a Linux system's.</p>
           </form>
         </div>
 
@@ -60,6 +88,19 @@
             <h2 id="headline" tabindex="-1"></h2>
             <p id="counts"></p>
           </div>
+        </div>
+
+        <div id="keep">
+          <button id="keep-scan" class="plain" type="button">Compare with a later scan</button>
+          <p class="small">Keeps this scan as the "before" while this page is open. It isn't saved, so reloading the page forgets it.</p>
+        </div>
+
+        <div id="comparison" hidden>
+          <h2>Before and after</h2>
+          <p id="score-change"><span id="score-before"></span><span aria-hidden="true"> → </span><span id="score-after"></span></p>
+          <p id="score-text"></p>
+          <div id="compare-warnings"></div>
+          <div id="compare-lists"></div>
         </div>
 
         <div id="notes" hidden></div>

@@ -242,6 +242,7 @@ def summarize_package(
         "version": package.version,
         "ecosystem": package.ecosystem,
         "estimated": package.estimated,
+        "installed_as": list(package.installed_as),
         "score": score,
         "level": level_for(score),
         "safe_version": None if malicious else safe_version,

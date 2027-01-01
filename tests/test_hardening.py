@@ -361,7 +361,7 @@ def test_visitor_list_stays_small(monkeypatch):
 def test_only_a_few_scans_run_at_once(site, monkeypatch):  # noqa: F811
     running, most = 0, 0
 
-    async def slow_scan(_text, _client):
+    async def slow_scan(_text, _client, _system):
         nonlocal running, most
         running += 1
         most = max(most, running)
@@ -383,7 +383,7 @@ def test_only_a_few_scans_run_at_once(site, monkeypatch):  # noqa: F811
 
 
 def test_slow_scan_is_a_clear_error(site, monkeypatch):  # noqa: F811
-    async def endless(_text, _client):
+    async def endless(_text, _client, _system):
         await asyncio.sleep(5)
 
     monkeypatch.setattr(main, "scan_text", endless)
@@ -394,7 +394,7 @@ def test_slow_scan_is_a_clear_error(site, monkeypatch):  # noqa: F811
 
 
 def test_headers_on_every_answer(site, monkeypatch):  # noqa: F811
-    async def crash(_text, _client):
+    async def crash(_text, _client, _system):
         raise RuntimeError("surprise")
 
     assert site.get("/latest").headers["Cache-Control"] == "max-age=60"
